@@ -1,0 +1,15 @@
+# NextShield — NextLife kişisel veri koruma geçidi
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
+
+**Durum:** Çalıştırılabilir prototip; üretime hazır değil.
+
+- **Arayüz:** Metni maskele, manuel hassas değer ekle, sonucu kontrol et ve yapay zekâ yanıtındaki işaretleri geri çöz.
+- **API:** NextAI harici yapay zekâya çıkmadan önce metni maskeleyip cevabı kurum içinde geri çözebilir. Eşleştirme yalnızca kurum içi bellekte tutulur; oturum 15 dakika sonra sona erer.
+- **Çalıştırma:** `cp .env.example .env` ile gizli anahtarı tanımla; `docker compose up --build -d`; `http://127.0.0.1:8188/`.
+- **Önemli:** Kurallı maskeleme tüm kişisel verileri garantiyle bulmaz. İnsan kontrolü gerekir; NextAI'nin CONFIDENTIAL/RESTRICTED sınırlamaları korunur.
+- Kurumun gerçek arayüzü için NextID/NextRole ve sunucu tarafı kullanıcı oturum geçidi gereklidir. Bu pilot arayüz sadece geliştirme içindir.
+
+Detaylar için [English README](README.md); geliştirilmiş kaynak arayüz [pii-shield](https://github.com/human-centered-computing/pii-shield).
+
+
+**API:** `POST /api/v1/encode` · `POST /api/v1/decode` · `DELETE /api/v1/sessions/{session_id}`.
