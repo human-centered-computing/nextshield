@@ -1,0 +1,38 @@
+# NextShield — local privacy gateway (pilot)
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
+
+**Status: tested API/UI prototype, NOT production-ready.**
+
+NextShield offers:
+1. A browser interface to mask text, manually add sensitive terms, inspect a safe-to-copy version and restore tokens from a pasted AI response.
+2. A trusted service-to-service API for NextAI: mask the **whole outbound prompt** before external providers, keep restore mappings locally in an expiring RAM vault, restore responses locally.
+
+The existing [PII-Shield](https://github.com/human-centered-computing/pii-shield) Angular app is the authoritative rich client-side reference for OCR, DOCX/PDF/UDF and browser NER. This implementation is a **limited FastAPI text pilot**, not a copy or a replacement.
+
+## Run
+```bash
+cp .env.example .env
+# Edit .env with a random secret of at least 32 characters
+docker network inspect nextlife-ingress >/dev/null 2>&1 || docker network create nextlife-ingress
+docker compose up --build -d
+# http://127.0.0.1:8188/
+```
+Use the local service token in the prototype interface. It is not persisted in browser storage by the application. **Never make the shared service token available in production to ordinary browsers.** For that, deploy a NextID/OIDC authenticated BFF and scoped NextRole permissions.
+
+## Service API
+All protected API operations need `Authorization: Bearer <NEXTSHIELD_SERVICE_TOKEN>`.
+
+- `POST /api/v1/encode` JSON `{"text":"Contact ada@example.com","manual_terms":["Ada Example"]}` → `masked_text,session_id,restore_key,counts,review_required,expires_in_seconds`.
+- `POST /api/v1/decode` JSON `{"text":"Hello [NS_PII_…]","session_id":"…","restore_key":"…"}` → `text,restored_count,unresolved_tokens`.
+- `DELETE /api/v1/sessions/{session_id}`, additionally `X-NextShield-Session-Key: <restore_key>`.
+- Reuse a session by supplying `session_id` and `restore_key` to mask requests. In-memory mapping is short-lived (15 minutes), single-worker, not replicated.
+
+Legacy aliases `/api/v1/mask` and `/api/v1/restore` remain available. Only send `masked_text` to the external AI; never send the session ID, key, original data or full API response. The UI has an explicit review checkbox and an example round trip.
+
+Test: `python -m unittest discover -s tests -v` after `pip install -r requirements.txt`.
+
+## Security boundaries
+Regex masking **is not complete PII detection, legal anonymization or a guarantee of confidentiality**. Names in natural prose, indirect identifiers, multimodal content and special categories may be missed. API always returns `review_required=true`; humans must verify masked text before sharing. No automatic remote-model calls occur in this module.
+
+NextAI must preserve its current policy (CONFIDENTIAL requires LOCAL; RESTRICTED denied) and enforce fail-closed outbound handling. The service's initial shared token is intended only for a protected trusted-network pilot. See [threat model](docs/THREAT-MODEL.md) and [roadmap](https://github.com/human-centered-computing/nextroadmap/tree/main/NextShield). License: AGPL-3.0-or-later.
+
