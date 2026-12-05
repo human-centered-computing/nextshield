@@ -7,3 +7,7 @@
 
 
 **API:** `POST /api/v1/encode` · `POST /api/v1/decode` · `DELETE /api/v1/sessions/{session_id}`.
+
+## تكامل NextLife — نموذج محلي
+
+تتوفر الوحدة في واجهة NextLife المشتركة بأربع لغات عبر `/nextshield`. تتطلب طلبات المتصفح رمز NextID موقّعًا بخوارزمية RS256 للجمهور `nextshield-api` مع `institution_id` المحدد وصلاحية `nextshield.view`. اضبط `NEXTSHIELD_ISSUER` و`NEXTSHIELD_JWKS_URL` و`NEXTSHIELD_INSTITUTION_ID`. يبقى سر الخدمة لاستدعاءات NextAI الموثوقة فقط ولا يُرسل للمتصفح. ترتبط الجلسة بصاحبها المعتمد؛ لا يمكن لمستخدم آخر أو خدمة أخرى استعادة بياناتها حتى مع مفاتيح الجلسة. [NextConfig](https://github.com/human-centered-computing/nextconfig/tree/main/harran.edu.tr/NextShield). الكشف النصي غير مكتمل ولا يعني ذلك الموافقة على الإنتاج.

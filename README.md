@@ -52,3 +52,7 @@ Regex masking **is not complete PII detection, legal anonymization or a guarante
 
 NextAI must preserve its current policy (CONFIDENTIAL requires LOCAL; RESTRICTED denied) and enforce fail-closed outbound handling. The service's initial shared token is intended only for a protected trusted-network pilot. See [threat model](docs/THREAT-MODEL.md) and [roadmap](https://github.com/human-centered-computing/nextroadmap/tree/main/NextShield). License: AGPL-3.0-or-later.
 
+
+## NextLife integration — local pilot
+
+NextLife exposes this module at `/nextshield`, through its shared shell and four-language UI. Browser API requests use a NextID RS256 access token with audience `nextshield-api`, the configured `institution_id` and the exact `nextshield.view` role. Configure `NEXTSHIELD_ISSUER`, `NEXTSHIELD_JWKS_URL` and `NEXTSHIELD_INSTITUTION_ID`. Service-token access remains available only for trusted NextAI calls. Sessions are bound to their authenticated owner, including encode reuse, decode and deletion; a different user or service cannot restore a user session even with its capability. No service secret is shipped to the NextLife browser. See the pinned deployment in [NextConfig](https://github.com/human-centered-computing/nextconfig/tree/main/harran.edu.tr/NextShield). This remains an incomplete text-detection pilot; no production approval is implied.
