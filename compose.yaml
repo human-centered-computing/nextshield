@@ -1,0 +1,23 @@
+name: hcc-nextshield
+services:
+  api:
+    build: .
+    image: hcc/nextshield:pilot
+    environment:
+      NEXTSHIELD_SERVICE_TOKEN: ${NEXTSHIELD_SERVICE_TOKEN:?Set a secret of at least 32 characters}
+    ports: ["127.0.0.1:8188:8188"]
+    networks:
+      ingress:
+        aliases: [hcc-nextshield-api]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    pids_limit: 100
+    mem_limit: 384m
+    restart: unless-stopped
+networks:
+  ingress:
+    external: true
+    name: ${HCC_INGRESS_NETWORK:-nextlife-ingress}
+
