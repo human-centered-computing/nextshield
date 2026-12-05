@@ -20,7 +20,7 @@ docker compose up --build -d
 Use the local service token in the prototype interface. It is not persisted in browser storage by the application. **Never make the shared service token available in production to ordinary browsers.** For that, deploy a NextID/OIDC authenticated BFF and scoped NextRole permissions.
 
 ## Service API
-All protected API operations need `Authorization: Bearer <NEXTSHIELD_SERVICE_TOKEN>`.
+Protected API operations require a trusted service token or a scoped NextID user token (see NextLife integration below).
 
 - `POST /api/v1/encode` JSON `{"text":"Contact ada@example.com","manual_terms":["Ada Example"]}` → `masked_text,session_id,restore_key,counts,review_required,expires_in_seconds`.
 - `POST /api/v1/decode` JSON `{"text":"Hello [NS_PII_…]","session_id":"…","restore_key":"…"}` → `text,restored_count,unresolved_tokens`.
@@ -56,3 +56,7 @@ NextAI must preserve its current policy (CONFIDENTIAL requires LOCAL; RESTRICTED
 ## NextLife integration — local pilot
 
 NextLife exposes this module at `/nextshield`, through its shared shell and four-language UI. Browser API requests use a NextID RS256 access token with audience `nextshield-api`, the configured `institution_id` and the exact `nextshield.view` role. Configure `NEXTSHIELD_ISSUER`, `NEXTSHIELD_JWKS_URL` and `NEXTSHIELD_INSTITUTION_ID`. Service-token access remains available only for trusted NextAI calls. Sessions are bound to their authenticated owner, including encode reuse, decode and deletion; a different user or service cannot restore a user session even with its capability. No service secret is shipped to the NextLife browser. See the pinned deployment in [NextConfig](https://github.com/human-centered-computing/nextconfig/tree/main/harran.edu.tr/NextShield). This remains an incomplete text-detection pilot; no production approval is implied.
+
+The PII-Shield interaction review informed text-file import (TXT/CSV/TSV/MD), selected-text manual masking, a private owner-only token dictionary and the three-step workflow. These are independently written adaptations; no upstream code or assets were copied. [Reference revision](https://github.com/human-centered-computing/pii-shield/tree/23e10f7275a1f0491b7ec5aecc97c40d1456e709). PDF/DOCX/UDF/OCR and NER remain planned. The dictionary is never sent to an external model or persisted by this UI.
+
+`GET /api/v1/sessions/{session_id}/dictionary`, with `X-NextShield-Session-Key`, returns the original/token/kind entries only to the authenticated NextID owner; service-token requests are denied. The trusted NextAI encode response does not include the dictionary.

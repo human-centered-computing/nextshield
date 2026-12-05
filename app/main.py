@@ -139,3 +139,13 @@ def delete(sid: str, x_nextshield_session_key: str = Header(default=''), owner: 
         del sessions[sid]
     return {'deleted': True}
 
+
+@app.get('/api/v1/sessions/{sid}/dictionary')
+def dictionary(sid: str, x_nextshield_session_key: str = Header(default=''), owner: str = Depends(authenticate)):
+    # Only the authenticated browser owner can inspect original values; never part of model payloads.
+    if not owner.startswith('user:'):
+        raise HTTPException(403, 'user_session_required')
+    with lock:
+        session = session_get(sid, x_nextshield_session_key, owner)
+        return {'entries': [{'token': token, 'value': value, 'kind': session.engine.kinds[token]}
+                            for token, value in session.engine.mapping.items()]}

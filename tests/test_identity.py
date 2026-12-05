@@ -29,3 +29,13 @@ class IdentityTests(unittest.TestCase):
             self.assertEqual(self.client.delete('/api/v1/sessions/'+m['session_id'],headers={**headers,'X-NextShield-Session-Key':m['restore_key']}).status_code,404)
         self.assertEqual(self.client.post('/api/v1/decode',headers=self.headers(),json=body).json()['text'],'a@example.invalid')
         self.assertEqual(self.client.delete('/api/v1/sessions/'+m['session_id'],headers={**self.headers(),'X-NextShield-Session-Key':m['restore_key']}).status_code,200)
+
+    def test_dictionary_is_private_to_browser_owner(self):
+        m=self.client.post('/api/v1/encode',headers=self.headers(),json={'text':'a@example.invalid'}).json()
+        path='/api/v1/sessions/'+m['session_id']+'/dictionary'
+        def h(user):return {**self.headers(user),'X-NextShield-Session-Key':m['restore_key']}
+        response=self.client.get(path,headers=h('alice'))
+        self.assertEqual(response.json()['entries'][0]['value'],'a@example.invalid')
+        self.assertEqual(response.headers['cache-control'],'no-store')
+        self.assertEqual(self.client.get(path,headers=h('bob')).status_code,404)
+        self.assertEqual(self.client.get(path,headers={**h('alice'),'Authorization':'Bearer '+'s'*40}).status_code,403)
