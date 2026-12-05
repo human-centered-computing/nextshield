@@ -29,7 +29,23 @@ All protected API operations need `Authorization: Bearer <NEXTSHIELD_SERVICE_TOK
 
 Legacy aliases `/api/v1/mask` and `/api/v1/restore` remain available. Only send `masked_text` to the external AI; never send the session ID, key, original data or full API response. The UI has an explicit review checkbox and an example round trip.
 
-Test: `python -m unittest discover -s tests -v` after `pip install -r requirements.txt`.
+Test: `python -m unittest discover -s tests -v` after `pip install -r requirements.txt httpx==0.28.1`.
+
+## API round trip
+
+```sh
+# Set NEXTSHIELD_SERVICE_TOKEN locally; never commit or send it to the external AI.
+curl -sS http://127.0.0.1:8188/api/v1/encode \
+  -H "Authorization: Bearer $NEXTSHIELD_SERVICE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"text":"Contact example@example.invalid","manual_terms":[]}'
+# Send only masked_text to the AI. Keep session_id and restore_key locally.
+# Replace the three example values below with the encoded response and credentials.
+curl -sS http://127.0.0.1:8188/api/v1/decode \
+  -H "Authorization: Bearer $NEXTSHIELD_SERVICE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"text":"<AI response>","session_id":"<session_id>","restore_key":"<restore_key>"}'
+```
 
 ## Security boundaries
 Regex masking **is not complete PII detection, legal anonymization or a guarantee of confidentiality**. Names in natural prose, indirect identifiers, multimodal content and special categories may be missed. API always returns `review_required=true`; humans must verify masked text before sharing. No automatic remote-model calls occur in this module.
