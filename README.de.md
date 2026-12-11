@@ -1,5 +1,6 @@
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md) · [Kurmancî](README.ku.md) · [Español](README.es.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
+
 # NextShield — Datenschutz-Gateway für NextLife
-[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
 
 **Status:** Funktionsfähiger Prototyp, nicht produktionsreif. Die Oberfläche maskiert Text und stellt Platzhalter einer KI-Antwort wieder her. NextAI kann die lokale API vor externen Modellaufrufen verwenden. Die Zuordnung verbleibt im internen Arbeitsspeicher und verfällt nach 15 Minuten.
 
