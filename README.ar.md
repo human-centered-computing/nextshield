@@ -1,5 +1,6 @@
+[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md) · [Kurmancî](README.ku.md) · [Español](README.es.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
+
 # NextShield — بوابة حماية البيانات في NextLife
-[English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [العربية](README.ar.md)
 
 **الحالة:** نموذج أولي قابل للتشغيل وغير جاهز للإنتاج. تخفي الواجهة البيانات في النص وتعيد القيم الأصلية بعد استلام استجابة الذكاء الاصطناعي. يمكن لخدمة NextAI استخدام واجهة API المحلية قبل الاتصال بالنماذج الخارجية. تبقى مفاتيح الاستعادة داخل ذاكرة الخادم لمدة 15 دقيقة.
 
