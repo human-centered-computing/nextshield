@@ -1,0 +1,108 @@
+name: Publish tested NextShield candidate (no deployment)
+on:
+  push:
+    branches: [test/harran-00ba86a7]
+    paths: [.github/workflows/publish-tested-candidate.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/test/harran-00ba86a7' && github.repository == 'human-centered-computing/nextshield'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    env:
+      SOURCE: 00ba86a7336750f0c09ce98d7a97177dc43e042b
+      IMAGE: ghcr.io/human-centered-computing/nextshield
+      VERIFIED_TAG: nextshield-harran-source:00ba86a7
+      TEST_RUN: "48937190136"
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nextshield-amd64-00ba86a7-test-only
+          github-token: ${{ github.token }}
+          repository: human-centered-computing/nextshield
+          run-id: 48937190136
+          path: verified
+      - name: Verify exact tested image and AGPL corresponding source
+        run: |
+          set -euo pipefail
+          (cd verified && sha256sum -c SHA256SUMS)
+          tar -xOf verified/corresponding-source.tar.gz nextshield-00ba86a7/LICENSE > /tmp/nextshield-license
+          grep -Fq 'GNU AFFERO GENERAL PUBLIC LICENSE' /tmp/nextshield-license
+          grep -Fq 'Version 3, 19 November 2007' /tmp/nextshield-license
+          docker load < verified/nextshield-amd64.tar.gz
+          docker image inspect "$VERIFIED_TAG" --format '{{.Id}} {{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}}' | cmp - verified/image-provenance.txt
+          test "$(docker image inspect "$VERIFIED_TAG" --format '{{.Os}}/{{.Architecture}}')" = linux/amd64
+          test "$(docker image inspect "$VERIFIED_TAG" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$SOURCE"
+          test "$(docker image inspect "$VERIFIED_TAG" --format '{{index .Config.Labels "org.opencontainers.image.source"}}')" = https://github.com/human-centered-computing/nextshield
+      - name: Gate private visibility; push only the unique tested tag; compare authenticated digest
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"; docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          anon_url='https://ghcr.io/token?service=ghcr.io&scope=repository:human-centered-computing/nextshield:pull'
+          pkg_url='https://api.github.com/orgs/human-centered-computing/packages/container/nextshield'
+          anon_check() {
+            status=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$anon_url")
+            case "$status" in
+              401|403) echo "Anonymous pull scope denied: HTTP $status";;
+              *) echo "Unexpected anonymous registry status: HTTP $status; no release authorized" >&2; return 1;;
+            esac
+          }
+          metadata() {
+            curl --silent --show-error --max-time 15 --output "$tmp/package.json" --write-out '%{http_code}' \
+              -H "Authorization: Bearer $GHCR_TOKEN" -H 'Accept: application/vnd.github+json' "$pkg_url"
+          }
+          anon_check
+          case "$(metadata)" in
+            200) jq -e '.visibility == "private"' "$tmp/package.json" >/dev/null || { echo 'Canonical package is not private; refusing push.' >&2; exit 1; };;
+            404) echo 'No readable existing package; anonymous access denied. First publication defaults to private.';;
+            *) echo 'Authenticated package visibility cannot be checked; refusing push.' >&2; exit 1;;
+          esac
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="$IMAGE:candidate-${SOURCE:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          if docker buildx imagetools inspect "$tag" >/dev/null 2>&1; then
+            echo 'Candidate tag already exists; refusing overwrite.' >&2
+            exit 1
+          fi
+          archive=verified/nextshield-amd64.tar.gz
+          config_path=$(tar -xOf "$archive" manifest.json | jq -er 'if length == 1 then .[0].Config else error("unexpected image count") end')
+          [[ "$config_path" =~ ^(blobs/sha256/)?[a-f0-9]{64}(\.json)?$ ]] || exit 1
+          tar -xOf "$archive" "$config_path" > "$tmp/tested-config.json"
+          expected="sha256:$(sha256sum "$tmp/tested-config.json" | awk '{print $1}')"
+          jq -e --arg source "$SOURCE" '.architecture=="amd64" and .os=="linux" and .config.Labels["org.opencontainers.image.revision"]==$source and .config.Labels["org.opencontainers.image.source"]=="https://github.com/human-centered-computing/nextshield" and .config.Labels["org.opencontainers.image.licenses"]=="AGPL-3.0-or-later"' "$tmp/tested-config.json" >/dev/null
+          docker tag "$VERIFIED_TAG" "$tag"
+          docker image push --platform linux/amd64 "$tag" | tee "$tmp/push.log"
+          digest=$(sed -n 's/.*digest: \(sha256:[a-f0-9]\{64\}\).*/\1/p' "$tmp/push.log" | sort -u)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo 'Registry manifest digest missing.' >&2; exit 1; }
+          pinned="$IMAGE@$digest"
+          docker image rm "$VERIFIED_TAG" "$tag"
+          docker pull --platform linux/amd64 "$pinned"
+          docker image inspect "$pinned" > "$tmp/pulled.json"
+          jq -e --arg image "$pinned" '.[0] | .Architecture=="amd64" and .Os=="linux" and (.RepoDigests | index($image) != null)' "$tmp/pulled.json" >/dev/null
+          jq -ec '.rootfs.diff_ids' "$tmp/tested-config.json" > "$tmp/tested-layers.json"
+          jq -ec '.[0].RootFS.Layers' "$tmp/pulled.json" > "$tmp/pulled-layers.json"
+          cmp "$tmp/tested-layers.json" "$tmp/pulled-layers.json"
+          docker buildx imagetools inspect --raw "$pinned" > "$tmp/manifest.json"
+          jq -e --arg config "$expected" --argjson layers "$(jq '.rootfs.diff_ids|length' "$tmp/tested-config.json")" \
+            '.config.digest==$config and (.layers|length)==$layers' "$tmp/manifest.json" >/dev/null
+          echo "Authenticated pull and all $(jq 'length' "$tmp/tested-layers.json") ordered layer IDs match tested config $expected."
+          anon_check
+          for attempt in {1..10}; do
+            if [[ "$(metadata)" == 200 ]]; then
+              jq -e '.visibility == "private"' "$tmp/package.json" >/dev/null || exit 1
+              printf 'Verified private exact candidate: %s\nTag: %s\nConfig and ordered layer IDs match the tested archive.\nCorresponding source and notices: https://github.com/human-centered-computing/nextshield/tree/%s\nLicense: https://github.com/human-centered-computing/nextshield/blob/%s/LICENSE\nSigned synthetic runtime and source archive: https://github.com/human-centered-computing/nextshield/actions/runs/%s\n' \
+                "$pinned" "$tag" "$SOURCE" "$SOURCE" "$TEST_RUN" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo 'Publication metadata could not be reverified after push; do not use this candidate.' >&2
+          exit 1
