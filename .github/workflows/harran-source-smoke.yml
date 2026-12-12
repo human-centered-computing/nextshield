@@ -1,0 +1,69 @@
+name: NextShield isolated Harran-source candidate
+on:
+  push:
+    branches: [test/harran-00ba86a7]
+    paths: [.github/workflows/harran-source-smoke.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/test/harran-00ba86a7' && github.repository == 'human-centered-computing/nextshield'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SOURCE: 00ba86a7336750f0c09ce98d7a97177dc43e042b
+      IMAGE: nextshield-harran-source:00ba86a7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 00ba86a7336750f0c09ce98d7a97177dc43e042b
+          path: pinned-source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run repository tests and build exact source
+        run: |
+          set -euo pipefail
+          test "$(git -C pinned-source rev-parse HEAD)" = "$SOURCE"
+          python -m venv "$RUNNER_TEMP/nextshield-venv"
+          (cd pinned-source; "$RUNNER_TEMP/nextshield-venv/bin/pip" install -q -r requirements.txt httpx==0.28.1; \
+            "$RUNNER_TEMP/nextshield-venv/bin/python" -m unittest discover -s tests -v; node --check app/static/app.js)
+          docker build --label "org.opencontainers.image.revision=$SOURCE" \
+            --label "org.opencontainers.image.source=https://github.com/human-centered-computing/nextshield" \
+            --label "org.opencontainers.image.licenses=AGPL-3.0-or-later" -t "$IMAGE" pinned-source
+      - name: Real container signed synthetic privacy tests
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d)
+          export NEXTSHIELD_SERVICE_TOKEN=$(openssl rand -hex 32)
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -pkeyopt rsa_keygen_pubexp:65537 -out "$tmp/fixture.pem" >/dev/null 2>&1
+          python3 .github/smoke/nextshield-local.py serve "$tmp/fixture.pem" &
+          server=$!
+          cleanup() { docker rm -f nextshield-ci-smoke >/dev/null 2>&1 || true; kill "$server" 2>/dev/null || true; rm -rf -- "$tmp"; }
+          trap cleanup EXIT
+          docker run -d --network host --name nextshield-ci-smoke \
+            -e NEXTSHIELD_SERVICE_TOKEN \
+            -e NEXTSHIELD_ISSUER=http://127.0.0.1:18199/realms/fixture \
+            -e NEXTSHIELD_JWKS_URL=http://127.0.0.1:18199/jwks \
+            -e NEXTSHIELD_INSTITUTION_ID=synthetic-institution \
+            "$IMAGE" >/dev/null
+          python3 .github/smoke/nextshield-local.py test "$tmp/fixture.pem"
+      - name: Assemble ephemeral verified artifact and matching source/notice
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          docker save "$IMAGE" | gzip -1 > evidence/nextshield-amd64.tar.gz
+          git -C pinned-source archive --format=tar.gz --prefix=nextshield-00ba86a7/ "$SOURCE" > evidence/corresponding-source.tar.gz
+          docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE" > evidence/image-provenance.txt
+          (cd evidence && sha256sum *.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nextshield-amd64-00ba86a7-test-only
+          path: evidence/
+          retention-days: 1
+          if-no-files-found: error
