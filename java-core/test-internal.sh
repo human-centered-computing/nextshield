@@ -20,7 +20,17 @@ openssl rand -out "$tmp/receipt.bin" 32
 printf '%s' synthetic-fixture > "$tmp/pass"
 pin=$(openssl x509 -in "$tmp/client.crt" -outform DER | openssl dgst -sha256 | awk '{print $NF}')
 javac --release 17 -d "$tmp/classes" src/org/humancentered/nextshield/*.java
-port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+cat > "$tmp/FreePort.java" <<'JAVA'
+import java.net.*;
+class FreePort {
+  public static void main(String[] args) throws Exception {
+    try (var listener = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+      System.out.println(listener.getLocalPort());
+    }
+  }
+}
+JAVA
+port=$(java "$tmp/FreePort.java")
 env NEXTSHIELD_KEYSTORE_FILE="$tmp/server.p12" NEXTSHIELD_KEYSTORE_PASSWORD_FILE="$tmp/pass" \
  NEXTSHIELD_TRUSTSTORE_FILE="$tmp/trust.p12" NEXTSHIELD_TRUSTSTORE_PASSWORD_FILE="$tmp/pass" \
  NEXTSHIELD_RECEIPT_KEY_FILE="$tmp/receipt.bin" NEXTSHIELD_CLIENT_SHA256="$pin" \

@@ -1,0 +1,5 @@
+**
+!Dockerfile
+!java-core/
+!java-core/src/
+!java-core/src/**

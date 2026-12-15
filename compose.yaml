@@ -1,23 +1,35 @@
-name: hcc-nextshield
+name: nextshield-java
 services:
   api:
+    image: ${NEXTSHIELD_JAVA_IMAGE:-nextshield-java:local}
     build: .
-    image: hcc/nextshield:pilot
     environment:
-      NEXTSHIELD_SERVICE_TOKEN: ${NEXTSHIELD_SERVICE_TOKEN:?Set a secret of at least 32 characters}
-    ports: ["127.0.0.1:8188:8188"]
-    networks:
-      ingress:
-        aliases: [hcc-nextshield-api]
+      NEXTSHIELD_BIND: "0.0.0.0"
+      NEXTSHIELD_PORT: "8443"
+      NEXTSHIELD_KEYSTORE_FILE: /run/nextshield/server.p12
+      NEXTSHIELD_KEYSTORE_PASSWORD_FILE: /run/nextshield/keystore.pass
+      NEXTSHIELD_TRUSTSTORE_FILE: /run/nextshield/trust.p12
+      NEXTSHIELD_TRUSTSTORE_PASSWORD_FILE: /run/nextshield/truststore.pass
+      NEXTSHIELD_RECEIPT_KEY_FILE: /run/nextshield/receipt.key
+      NEXTSHIELD_CLIENT_SHA256: "${NEXTSHIELD_CLIENT_SHA256:?Set the exact authorized client certificate SHA-256}"
+      NEXTSHIELD_TENANT: "${NEXTSHIELD_TENANT:?Set the authorized institution identifier}"
+      NEXTSHIELD_SUBJECT: "${NEXTSHIELD_SUBJECT:?Set the authorized service principal}"
+    volumes:
+      - type: bind
+        source: ${NEXTSHIELD_SECRETS_DIR:?Set the dedicated directory for read-only runtime secrets}
+        target: /run/nextshield
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [shield]
     read_only: true
-    tmpfs: [/tmp]
-    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m"]
     cap_drop: [ALL]
-    pids_limit: 100
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
     mem_limit: 384m
-    restart: unless-stopped
+    logging:
+      driver: none
 networks:
-  ingress:
-    external: true
-    name: ${HCC_INGRESS_NETWORK:-nextlife-ingress}
-
+  shield:
+    internal: true
