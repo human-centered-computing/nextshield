@@ -4,6 +4,8 @@
 
 **Status: tested API/UI prototype, NOT production-ready.**
 
+A separate [stateless Java core](java-core/README.md) is available for testing. The existing Python pilot remains the default. The Java core includes a tested internal HTTPS adapter but is not an approved installation module.
+
 NextShield offers:
 1. A browser interface to mask text, manually add sensitive terms, inspect a safe-to-copy version and restore tokens from a pasted AI response.
 2. A trusted service-to-service API for NextAI: mask the **whole outbound prompt** before external providers, keep restore mappings locally in an expiring RAM vault, restore responses locally.
