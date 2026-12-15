@@ -1,8 +1,7 @@
 # NextShield stateless Java core
 
-**Java 17 library and internal HTTPS pilot. Not a public API, published image, or default installer module.**
-The existing Python FastAPI pilot and its default image/Compose behavior are unchanged.
-This is not the older Java TTL-vault pilot.
+**Java 17 library and private HTTPS service. Not a public API or an accepted institutional rollout.**
+The repository Dockerfile and Compose now build this Java service only. The prior HTTP API and browser integration are not compatible with this service.
 
 The library masks bounded UTF-8 text. Normal mode is the default; Deep adds rules
 for fields such as institution affiliation. Patterns and explicit literal terms
@@ -54,7 +53,7 @@ request on any error, timeout, or missing proof. The adapter does not proxy AI.
 Use Strict for the stronger patterns; unsupported formats/languages are not
 guaranteed masked. Manual terms presently exist only in the library.
 
-Docker build candidate: `docker build -f java-core/Dockerfile java-core`.
+Docker build: `docker build -t nextshield-java:local .`. Compose is internal-only and publishes no ports.
 Supply `NEXTSHIELD_KEYSTORE_FILE` and `NEXTSHIELD_TRUSTSTORE_FILE` (PKCS12
 server key/chain and restricted trust anchors), their corresponding
 `NEXTSHIELD_KEYSTORE_PASSWORD_FILE` and `NEXTSHIELD_TRUSTSTORE_PASSWORD_FILE`,
@@ -66,7 +65,7 @@ default bind is `127.0.0.1:8443`; for Docker set
 published port. Prefer a read-only filesystem, drop all capabilities and use
 a no-new-privileges policy. Validate gateway-level no-retention separately.
 Run `./java-core/test-internal.sh` for disposable loopback mTLS checks with
-OpenSSL, curl, Python 3, and JDK tooling.
+OpenSSL, curl, and JDK tooling.
 
 ## Release gates
 
