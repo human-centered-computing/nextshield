@@ -1,0 +1,55 @@
+# Include only within a verified loopback-only nextlife.localhost server.
+# Substitute only FIXTURE_ADAPTER after validating a Docker DNS alias.
+location = /api/nextshield/health {
+    access_log off;
+    if ($request_uri != "/api/nextshield/health") { return 404; }
+    if ($request_method != GET) { return 405; }
+    set $nextshield_fixture http://${FIXTURE_ADAPTER}:8080;
+    proxy_read_timeout 4s;
+    proxy_connect_timeout 2s;
+    proxy_send_timeout 2s;
+    proxy_pass_request_headers off;
+    proxy_set_header Host nextlife.localhost;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_pass $nextshield_fixture/api/nextshield/health;
+}
+location = /api/nextshield/test/mask {
+    access_log off;
+    if ($request_uri != "/api/nextshield/test/mask") { return 404; }
+    if ($request_method != POST) { return 405; }
+    set $nextshield_fixture http://${FIXTURE_ADAPTER}:8080;
+    proxy_read_timeout 4s;
+    proxy_connect_timeout 2s;
+    proxy_send_timeout 2s;
+    proxy_pass_request_headers off;
+    proxy_set_header Host nextlife.localhost;
+    client_max_body_size 2k;
+    client_body_timeout 3s;
+    proxy_set_header Origin $http_origin;
+    proxy_set_header Sec-Fetch-Site $http_sec_fetch_site;
+    proxy_set_header Content-Type $http_content_type;
+    proxy_set_header Content-Length $http_content_length;
+    proxy_set_header Authorization $http_authorization;
+    proxy_pass $nextshield_fixture/api/nextshield/test/mask;
+}
+location = /api/nextshield/test/restore {
+    access_log off;
+    if ($request_uri != "/api/nextshield/test/restore") { return 404; }
+    if ($request_method != POST) { return 405; }
+    set $nextshield_fixture http://${FIXTURE_ADAPTER}:8080;
+    proxy_read_timeout 4s;
+    proxy_connect_timeout 2s;
+    proxy_send_timeout 2s;
+    proxy_pass_request_headers off;
+    proxy_set_header Host nextlife.localhost;
+    client_max_body_size 2k;
+    client_body_timeout 3s;
+    proxy_set_header Origin $http_origin;
+    proxy_set_header Sec-Fetch-Site $http_sec_fetch_site;
+    proxy_set_header Content-Type $http_content_type;
+    proxy_set_header Content-Length $http_content_length;
+    proxy_set_header Authorization $http_authorization;
+    proxy_pass $nextshield_fixture/api/nextshield/test/restore;
+}
+location ^~ /api/nextshield/ { return 404; }
