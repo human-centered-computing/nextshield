@@ -10,3 +10,8 @@ NextShield, metni maskeleyen ve yalnız doğrulanmış işaretleri kurum içinde
 - **Geçiş:** Tarayıcı için NextID bağlantısı ve NextAI’nin yeni çağrı biçimi bu pakete dahil değildir. Bunlar, servis kesilince korunan isteklerin engellendiği ve geri dönüş yolu doğrulanmadan mevcut Harran kurulumunu değiştirmeyin.
 
 [Gizli dosyalar ve kurum içi API](java-core/README.md) · [Tehdit modeli](docs/THREAT-MODEL.md)
+
+- **Tek yönlü maskeleme:** Yetkili iç servis, `/v1/sanitize` uç noktasına veri ve `normal` veya `strict` seçimini yollar; yalnız dönüşü kullanır. Geri açma makbuzu veya eşleştirmesi dönmez. Tanınmayan kişisel bilgiler kalabilir; bu çıktı anonimlik kanıtı değildir.
+- **Teknik kayıt:** NextLog’a serbest metin göndermek yerine [NextShield tanı politikası](policies/README.md) kullanılır.
+
+NextVoice pilotu, yetkili servis kimliğine bağlı `nextvoice-feedback-text-v1` ve `nextvoice-feedback-json-v1` tiplerini destekler. JSON yalnız sabit alan dizilimini ve izinli geri bildirim kategorisini korur; metin alanları sabit işaretle değiştirilir, dinamik anahtarlar ve kişisel kimlikler çıktıya alınmaz. Modüller yeni tipleri çalışma anında değil, NextShield politika sürümüyle ekler.

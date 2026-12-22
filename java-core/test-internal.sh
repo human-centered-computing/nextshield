@@ -34,7 +34,8 @@ port=$(java "$tmp/FreePort.java")
 env NEXTSHIELD_KEYSTORE_FILE="$tmp/server.p12" NEXTSHIELD_KEYSTORE_PASSWORD_FILE="$tmp/pass" \
  NEXTSHIELD_TRUSTSTORE_FILE="$tmp/trust.p12" NEXTSHIELD_TRUSTSTORE_PASSWORD_FILE="$tmp/pass" \
  NEXTSHIELD_RECEIPT_KEY_FILE="$tmp/receipt.bin" NEXTSHIELD_CLIENT_SHA256="$pin" \
- NEXTSHIELD_TENANT=fixture NEXTSHIELD_SUBJECT=fixture-service NEXTSHIELD_BIND=127.0.0.1 NEXTSHIELD_PORT="$port" \
+ NEXTSHIELD_TENANT=fixture NEXTSHIELD_SUBJECT=fixture-service NEXTSHIELD_SANITIZE_MODULE=nextvoice \
+ NEXTSHIELD_BIND=127.0.0.1 NEXTSHIELD_PORT="$port" \
  java --add-modules jdk.httpserver -cp "$tmp/classes" org.humancentered.nextshield.InternalApi > "$tmp/log" 2>&1 &
 pid=$!
 url="https://127.0.0.1:$port/v1"
@@ -62,5 +63,26 @@ restore() {
 if restore 'Missing masks' >/dev/null 2>&1; then exit 1; fi
 if send -d 'text=%ff&mode=strict' "$url/mask" >/dev/null 2>&1; then exit 1; fi
 if send -d 'text=a&mode=strict&mode=normal' "$url/mask" >/dev/null 2>&1; then exit 1; fi
+redacted=$(send -D "$tmp/redacted-headers" --data-urlencode "text=$original" -d mode=strict "$url/sanitize")
+case "$redacted" in *fixture@example.invalid*|*"Fixture Team"*|*NS_PII*) exit 1;; *'[NS_REDACTED]'*) ;; *) exit 1;; esac
+if grep -iq '^x-nextshield-receipt:' "$tmp/redacted-headers"; then exit 1; fi
+[ "$(send --data-urlencode 'text=Hello synthetic world' -d mode=normal "$url/sanitize")" = 'Hello synthetic world' ]
+[ "$(curl -sS --max-time 4 --cacert "$tmp/server.crt" --cert "$tmp/other.crt" --key "$tmp/other.key" -w '%{http_code}' -o /dev/null -d 'text=synthetic&mode=strict' "$url/sanitize")" = 403 ]
+if send -d 'text=synthetic' "$url/sanitize" >/dev/null 2>&1; then exit 1; fi
+if send -d 'text=synthetic&mode=deep' "$url/sanitize" >/dev/null 2>&1; then exit 1; fi
+if send -d 'text=synthetic&mode=normal&receipt=extra' "$url/sanitize" >/dev/null 2>&1; then exit 1; fi
+json_payload='{"kind":"OTHER","title":"Fixture Human","description":"an unlabeled name","actorId":885231,"email@example.invalid":{}}'
+typed() {
+  send --data-urlencode "text=$1" -d mode=strict -d format=JSON -d "profile=${2:-nextvoice-feedback-json-v1}" "$url/sanitize"
+}
+json_out=$(send -D "$tmp/json-headers" --data-urlencode "text=$json_payload" -d mode=strict -d format=JSON -d profile=nextvoice-feedback-json-v1 "$url/sanitize")
+[ "$json_out" = '{"kind":"OTHER","title":"[NS_REDACTED]","description":"[NS_REDACTED]"}' ]
+grep -qi '^content-type: application/json' "$tmp/json-headers"
+grep -qi '^x-nextshield-profile: nextvoice-feedback-json-v1' "$tmp/json-headers"
+if grep -iq '^x-nextshield-receipt:' "$tmp/json-headers"; then exit 1; fi
+if typed '{"title":"one","title":"two"}' >/dev/null 2>&1; then exit 1; fi
+if typed "$json_payload" 'other-feedback-json-v1' >/dev/null 2>&1; then exit 1; fi
+if send --data-urlencode "text=$json_payload" -d mode=normal -d format=JSON -d profile=nextvoice-feedback-json-v1 "$url/sanitize" >/dev/null 2>&1; then exit 1; fi
+[ "$(send --data-urlencode "text=fixture@example.invalid" -d mode=strict -d format=TEXT -d profile=nextvoice-feedback-text-v1 "$url/sanitize")" = '[NS_REDACTED]' ]
 [ ! -s "$tmp/log" ]
-printf '%s\n' 'Java internal mTLS service synthetic controls passed: 10'
+printf '%s\n' 'Java internal mTLS service synthetic checks passed (mask, restore, one-way TEXT/JSON sanitize).'

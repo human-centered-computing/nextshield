@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "events": [
+    {
+      "module": "nextvoice",
+      "code": "DIRECTORY_NOT_CONFIGURED",
+      "severity": "WARN",
+      "component": "nextvoice.nextorg.routing-directory",
+      "message": "NextOrg connection settings are incomplete.",
+      "dependency": "nextorg",
+      "httpStatus": 503
+    },
+    {
+      "module": "nextvoice",
+      "code": "DIRECTORY_AUTH_FAILED",
+      "severity": "ERROR",
+      "component": "nextvoice.nextorg.routing-directory",
+      "message": "NextOrg reader could not authenticate or was denied.",
+      "dependency": "nextorg",
+      "httpStatus": 503
+    },
+    {
+      "module": "nextvoice",
+      "code": "DIRECTORY_UNAVAILABLE",
+      "severity": "ERROR",
+      "component": "nextvoice.nextorg.routing-directory",
+      "message": "NextOrg did not return a successful response.",
+      "dependency": "nextorg",
+      "httpStatus": 503
+    },
+    {
+      "module": "nextvoice",
+      "code": "DIRECTORY_INVALID_RESPONSE",
+      "severity": "ERROR",
+      "component": "nextvoice.nextorg.routing-directory",
+      "message": "NextOrg returned invalid directory data.",
+      "dependency": "nextorg",
+      "httpStatus": 503
+    },
+    {
+      "module": "nextvoice",
+      "code": "DIRECTORY_TIMEOUT",
+      "severity": "ERROR",
+      "component": "nextvoice.nextorg.routing-directory",
+      "message": "NextOrg directory request timed out.",
+      "dependency": "nextorg",
+      "httpStatus": 503
+    },
+    {
+      "module": "nextvoice",
+      "code": "OWNER_SESSION_UNAVAILABLE",
+      "severity": "ERROR",
+      "component": "nextvoice.nextid.closure-identity",
+      "message": "NextID session verification is unavailable for the closure assessment.",
+      "dependency": "nextid",
+      "httpStatus": 503
+    },
+    {
+      "module": "nextvoice",
+      "code": "OWNER_DIRECTORY_UNAVAILABLE",
+      "severity": "ERROR",
+      "component": "nextvoice.nextid.closure-identity",
+      "message": "NextID account directory is unavailable for the closure assessment.",
+      "dependency": "nextid",
+      "httpStatus": 503
+    }
+  ]
+}

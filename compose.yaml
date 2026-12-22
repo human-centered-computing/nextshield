@@ -13,6 +13,7 @@ services:
       NEXTSHIELD_RECEIPT_KEY_FILE: /run/nextshield/receipt.key
       NEXTSHIELD_CLIENT_SHA256: "${NEXTSHIELD_CLIENT_SHA256:?Set the exact authorized client certificate SHA-256}"
       NEXTSHIELD_TENANT: "${NEXTSHIELD_TENANT:?Set the authorized institution identifier}"
+      NEXTSHIELD_SANITIZE_MODULE: "${NEXTSHIELD_SANITIZE_MODULE:-}"
       NEXTSHIELD_SUBJECT: "${NEXTSHIELD_SUBJECT:?Set the authorized service principal}"
     volumes:
       - type: bind

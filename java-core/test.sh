@@ -7,5 +7,8 @@ trap 'rm -rf "$classes"' EXIT HUP INT TERM
 
 javac --release 17 -d "$classes" \
   src/org/humancentered/nextshield/PrivacyShield.java \
-  test/org/humancentered/nextshield/StatelessTest.java
+  src/org/humancentered/nextshield/TypedSanitizer.java \
+  test/org/humancentered/nextshield/StatelessTest.java \
+  test/org/humancentered/nextshield/TypedSanitizerTest.java
 java -cp "$classes" org.humancentered.nextshield.StatelessTest
+java -cp "$classes" org.humancentered.nextshield.TypedSanitizerTest
