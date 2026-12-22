@@ -18,7 +18,14 @@ class DiagnosticsPolicyTest(unittest.TestCase):
              "message": "NextOrg connection settings are incomplete.",
              "dependency": "nextorg", "httpStatus": 503, "moduleVersion": "0.1.0-SNAPSHOT"},
         )
-        self.assertEqual(len(self.catalog), 5)
+        self.assertEqual(len(self.catalog), 7)
+        for code in ("OWNER_SESSION_UNAVAILABLE", "OWNER_DIRECTORY_UNAVAILABLE"):
+            with self.subTest(code=code):
+                event = project(self.catalog, "nextvoice", code)
+                self.assertEqual(event["dependency"], "nextid")
+                self.assertEqual(event["component"], "nextvoice.nextid.closure-identity")
+                self.assertEqual(event["severity"], "ERROR")
+                self.assertEqual(event["httpStatus"], 503)
 
     def test_invalid_versions_are_omitted_not_transformed(self):
         for version in (None, "demo@example.invalid", "0.1.0-build/private", " v1.2.3 ", "123456.2.3"):
