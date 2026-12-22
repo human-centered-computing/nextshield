@@ -37,6 +37,13 @@ public class StatelessTest {
   reject(()->restarted.restore("owner",original,deep.maskedText(),processed,List.of("Rapor","Kurum üyeliği"),"deep",deep.receipt()));
   reject(()->restarted.restore("missing",original,deep.maskedText(),processed,terms,"deep",deep.receipt()));
   reject(()->new PrivacyShield(a,new byte[32]).restore("owner",original,deep.maskedText(),processed,terms,"deep",deep.receipt()));
+  String once=s.sanitize("owner",original,PrivacyShield.Mode.DEEP);
+  check(once.equals("Ad Soyad: [NS_REDACTED]\nE-posta: [NS_REDACTED]\nKurum üyeliği: [NS_REDACTED]"));
+  check(s.sanitize("owner",original,PrivacyShield.Mode.NORMAL).contains("Deneme Topluluğu"));
+  check(s.sanitize("owner",original,PrivacyShield.Mode.DEEP).equals(once));
+  reject(()->s.sanitize("missing",original,PrivacyShield.Mode.DEEP));
+  reject(()->s.sanitize("owner",original,null));
+  reject(()->s.sanitize("owner","x".repeat(16_001),PrivacyShield.Mode.DEEP));
   System.out.println("Stateless NextShield synthetic controls passed: "+n);
  }
 }

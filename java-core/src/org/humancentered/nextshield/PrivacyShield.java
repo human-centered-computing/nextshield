@@ -61,6 +61,25 @@ public final class PrivacyShield {
         return new EncodeResult(result.text(), receipt, effective);
     }
 
+    void requireSanitizeAccess(String credential) { authorize(credential); }
+
+    /** One-way rule-based redaction: does not create identifiers, mappings or restoration proof. */
+    public String sanitize(String credential, String original, Mode mode) {
+        authorize(credential);
+        if (mode == null) throw failure("invalid_mode");
+        validateInput(original, List.of());
+        var out = new StringBuilder();
+        int at = 0, count = 0;
+        for (Span span : find(original, List.of(), mode)) {
+            if (++count > 500) throw failure("mask_capacity");
+            out.append(original, at, span.start()).append("[NS_REDACTED]");
+            at = span.end();
+        }
+        out.append(original, at, original.length());
+        if (out.length() > MAX_DECODE) throw failure("mask_capacity");
+        return out.toString();
+    }
+
     public String restore(String credential, String original, String masked, String processed,
                           List<String> terms, String mode, String receipt) {
         Actor actor = authorize(credential);
@@ -99,12 +118,16 @@ public final class PrivacyShield {
         return out.append(tail).toString();
     }
 
-    private static Masked mask(String original, List<String> terms, Mode mode, byte[] nonce) {
+    private static void validateInput(String original, List<String> terms) {
         if (original == null || original.isEmpty() || original.length() > MAX_ENCODE ||
             original.contains("[NS_PII_") || terms == null || terms.size() > 50 ||
             terms.stream().anyMatch(t -> t == null || t.length() < 2 || t.length() > 250 || t.isBlank())) {
             throw failure("invalid_input");
         }
+    }
+
+    private static Masked mask(String original, List<String> terms, Mode mode, byte[] nonce) {
+        validateInput(original, terms);
         String prefix = "[NS_PII_" + HexFormat.of().withUpperCase().formatHex(nonce) + "_";
         var values = new HashMap<String,String>();
         var out = new StringBuilder();

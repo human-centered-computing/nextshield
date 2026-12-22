@@ -15,11 +15,14 @@ import java.util.concurrent.*;
 /** Internal API for one explicit service principal. Do not route to public ingress. */
 public final class InternalApi {
     private static final int MAX_BODY = 1_000_000;
-    private static final String MASK = "/v1/mask", RESTORE = "/v1/restore", HEALTH = "/v1/health";
+    private static final String MASK = "/v1/mask", SANITIZE = "/v1/sanitize", RESTORE = "/v1/restore", HEALTH = "/v1/health";
     private final byte[] pin;
     private final PrivacyShield shield;
+    private final String sanitizeModule;
 
-    InternalApi(byte[] pin, byte[] receiptKey, String tenant, String subject) {
+    InternalApi(byte[] pin, byte[] receiptKey, String tenant, String subject, String sanitizeModule) {
+        if (!Set.of("", "nextvoice").contains(sanitizeModule)) throw new IllegalArgumentException();
+        this.sanitizeModule = sanitizeModule;
         this.pin = pin.clone();
         var actor = new PrivacyShield.Actor(PrivacyShield.ActorType.SERVICE, tenant, subject);
         shield = new PrivacyShield(credential ->
@@ -35,7 +38,7 @@ public final class InternalApi {
             h.set("X-Content-Type-Options", "nosniff");
             var uri = x.getRequestURI();
             var path = uri.getRawPath();
-            if (uri.getRawQuery() != null || !Set.of(MASK, RESTORE, HEALTH).contains(path)) {
+            if (uri.getRawQuery() != null || !Set.of(MASK, SANITIZE, RESTORE, HEALTH).contains(path)) {
                 send(x, 404, "NOT_FOUND"); return;
             }
             String method = x.getRequestMethod();
@@ -55,12 +58,34 @@ public final class InternalApi {
             if (!List.of("application/x-www-form-urlencoded").equals(ht.get("Content-Type"))) {
                 send(x, 415, "UNSUPPORTED_MEDIA"); return;
             }
-            byte[] bytes = x.getRequestBody().readNBytes(MAX_BODY + 1);
-            if (bytes.length > MAX_BODY) { send(x, 413, "REQUEST_TOO_LARGE"); return; }
+            int limit = path.equals(SANITIZE) ? 262_144 : MAX_BODY;
+            byte[] bytes = x.getRequestBody().readNBytes(limit + 1);
             try {
+                if (bytes.length > limit) { send(x, 413, "REQUEST_TOO_LARGE"); return; }
                 var form = parse(bytes);
                 var cred = HexFormat.of().formatHex(fingerprint);
                 var mode = form.get("mode");
+                if (path.equals(SANITIZE)) {
+                    if (form.keySet().equals(Set.of("text", "mode", "format", "profile"))) {
+                        var result = TypedSanitizer.sanitize(shield, cred, sanitizeModule,
+                                form.get("profile"), mode, form.get("format"), form.get("text"));
+                        h.set("Content-Type", result.contentType());
+                        h.set("X-NextShield-Mode", mode);
+                        h.set("X-NextShield-Profile", form.get("profile"));
+                        send(x, 200, result.body());
+                        return;
+                    }
+                    if (!form.keySet().equals(Set.of("text", "mode"))) throw new IllegalArgumentException();
+                    var chosen = switch (mode) {
+                        case "normal" -> PrivacyShield.Mode.NORMAL;
+                        case "strict" -> PrivacyShield.Mode.DEEP;
+                        default -> throw new IllegalArgumentException();
+                    };
+                    var result = shield.sanitize(cred, form.get("text"), chosen);
+                    h.set("X-NextShield-Mode", mode);
+                    send(x, 200, result);
+                    return;
+                }
                 mode = mode == null || mode.equals("normal") ? "normal" : mode.equals("strict") ? "deep" : "";
                 if (path.equals(MASK)) {
                     if (!Set.of("text", "mode").containsAll(form.keySet())) throw new IllegalArgumentException();
@@ -180,7 +205,8 @@ public final class InternalApi {
                 rk = in.readNBytes(33);
             }
             if (rk.length != 32) throw new IllegalArgumentException();
-            var api = new InternalApi(pin, rk, required("NEXTSHIELD_TENANT"), required("NEXTSHIELD_SUBJECT"));
+            var api = new InternalApi(pin, rk, required("NEXTSHIELD_TENANT"), required("NEXTSHIELD_SUBJECT"),
+                    System.getenv().getOrDefault("NEXTSHIELD_SANITIZE_MODULE", ""));
             Arrays.fill(rk, (byte) 0);
             int port = Integer.parseInt(System.getenv().getOrDefault("NEXTSHIELD_PORT", "8443"));
             if (port < 1024 || port > 65535) throw new IllegalArgumentException();

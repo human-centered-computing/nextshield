@@ -43,6 +43,7 @@ port to general ingress or forward this API through an access-logging proxy.
 | --- | --- | --- |
 | `/v1/health` | GET | Authenticated readiness response `OK` |
 | `/v1/mask` | POST | Form fields `text`, optional `mode=normal\|strict`; UTF-8 masked text with `X-NextShield-Receipt` and `X-NextShield-Mode` |
+| `/v1/sanitize` | POST | Legacy: exactly `text` and `mode=normal\|strict`. Typed: exactly `text`, `mode=strict`, `profile` and `format=TEXT\|JSON`. No receipt or mapping. |
 | `/v1/restore` | POST | Form fields `original`, `masked`, `processed`, `mode`, `receipt`; UTF-8 restored text or a generic rejection |
 
 Use `application/x-www-form-urlencoded` for POSTs, strict UTF-8 values, no
@@ -52,6 +53,40 @@ transport failure. The calling service must block the protected upstream
 request on any error, timeout, or missing proof. The adapter does not proxy AI.
 Use Strict for the stronger patterns; unsupported formats/languages are not
 guaranteed masked. Manual terms presently exist only in the library.
+Use `/v1/sanitize` when restoration must not be possible through NextShield.
+The authorized caller chooses an explicit mode, sends the input over the
+private mTLS connection and uses only the returned bytes. Never fall back to
+the original on failure. This API applies rules to recognized values; unknown
+personal details can remain, so neither mode authorizes public or external
+sharing. The legacy response is text, not a privacy certification.
+For operational logs do not send raw messages to any masking route; use the
+[versioned structured code policy](../policies/README.md) instead.
+
+### Typed sanitization
+
+Set `NEXTSHIELD_SANITIZE_MODULE=nextvoice` only for the deployment whose
+pinned client certificate authenticates the NextVoice workload. The default
+empty setting disables typed profiles. Callers cannot change their module or
+register a profile in HTTP. To add another module, review its reserved inputs
+and output structure, add a named profile in source, then test and version it.
+
+| Reviewed profile | Required mode and format | Result |
+| --- | --- | --- |
+| `nextvoice-feedback-text-v1` | `strict`, `TEXT` | `text/plain`: one-way pattern-based redaction. Unknown personal information might remain. |
+| `nextvoice-feedback-json-v1` | `strict`, `JSON` | `application/json`: a closed JSON object. Keep only registered `kind` values; if a string `title` or `description` was provided, output the same field with a fixed `[NS_REDACTED]` value. |
+
+For `JSON`, place a JSON object in the URL-encoded `text` field. No dynamic
+keys, unknown keys, identifiers, arrays, nested data, numeric or boolean
+values are copied. Known fields with the wrong scalar type are omitted.
+Duplicate keys (including escaped equivalents), malformed JSON, unsupported
+module/profile/mode/format combinations and size/depth limits fail closed.
+Input JSON is limited to 16,000 UTF-16 units, 8 levels, 128 keys per object
+and 512 values in total. Registered string length limits are 160 for
+`title` and 10,000 for `description`. A valid object without eligible
+fields returns `{}`. Do not use an empty result as a fallback to send the
+original text. The endpoint neither writes the input nor retains a restoration
+mapping. Success includes `X-NextShield-Mode` and, for typed requests,
+`X-NextShield-Profile`. It does not authorize later publication.
 
 Docker build: `docker build -t nextshield-java:local .`. Compose is internal-only and publishes no ports.
 Supply `NEXTSHIELD_KEYSTORE_FILE` and `NEXTSHIELD_TRUSTSTORE_FILE` (PKCS12
